@@ -1,7 +1,9 @@
 {
     "name": "NaughtyAttributes.Editor",
     "references": [
-        "NaughtyAttributes.Core"
+        "NaughtyAttributes.Core",
+        "AYellowpaper.SerializedCollections",
+        "AYellowpaper.SerializedCollections.Editor"
     ],
     "optionalUnityReferences": [],
     "includePlatforms": [

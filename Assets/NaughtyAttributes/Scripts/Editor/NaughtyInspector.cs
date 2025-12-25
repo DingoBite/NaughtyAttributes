@@ -25,7 +25,7 @@ namespace NaughtyAttributes.Editor
                 target, p => p.GetCustomAttributes(typeof(ShowNativePropertyAttribute), true).Length > 0);
 
             _methods = ReflectionUtility.GetAllMethods(
-                target, m => m.GetCustomAttributes(typeof(ButtonAttribute), true).Length > 0);
+                target, m => m.GetCustomAttributes(typeof(ButtonAttribute), true).Length > 0 && m.GetBaseDefinition() == m);
         }
 
         protected virtual void OnDisable()

@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Linq;
 using System.Reflection;
+using NaughtyAttributes.ColorKeyProperties;
 using UnityEditor;
 using UnityEditor.Experimental.SceneManagement;
 using UnityEditor.SceneManagement;
@@ -15,7 +16,14 @@ namespace NaughtyAttributes.Editor
         public const float HorizontalSpacing = 2.0f;
 
         private static GUIStyle _buttonStyle = new GUIStyle(GUI.skin.button) { richText = true };
+        private static GUIStyle _defaultButtonStyle = new GUIStyle(GUI.skin.button) { richText = true };
+        private static Color? _defaultButtonColor;
 
+        private static GUIStyle _popupStyle = new GUIStyle(EditorStyles.popup);
+        private static GUIStyle _defaultPopupStyle = new GUIStyle(EditorStyles.popup);
+        private static Color? _defaultPopupBackgroundColor;
+        private static Color? _defaultPopupContentColor;
+        
         private delegate void PropertyFieldFunction(Rect rect, SerializedProperty property, GUIContent label, bool includeChildren);
 
         public static void PropertyField(Rect rect, SerializedProperty property, bool includeChildren)
@@ -31,12 +39,59 @@ namespace NaughtyAttributes.Editor
 
         private static void DrawPropertyField(Rect rect, SerializedProperty property, GUIContent label, bool includeChildren)
         {
+            var attribute = property.serializedObject.targetObject.GetType().GetCustomAttribute<ColorKeyAttribute>();
+            var defaultTextColor = GUI.contentColor;
+            var defaultBackColor = GUI.backgroundColor;
+            if (attribute != null)
+            {
+                Debug.Log("123");
+                switch (attribute.Part)
+                {
+                    case ColorPart.Text:
+                        GUI.contentColor = attribute.Color;
+                        break;
+                    case ColorPart.Background:
+                        GUI.backgroundColor = attribute.Color;
+                        break;
+                    case ColorPart.Label:
+                        GUI.contentColor = attribute.Color;
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException();
+                }
+            }
+            
             EditorGUI.PropertyField(rect, property, label, includeChildren);
+            GUI.contentColor = defaultTextColor;
+            GUI.backgroundColor = defaultBackColor;
         }
 
         private static void DrawPropertyField_Layout(Rect rect, SerializedProperty property, GUIContent label, bool includeChildren)
         {
+            var attribute = property.serializedObject.targetObject.GetType().GetCustomAttribute<ColorKeyAttribute>();
+            var defaultTextColor = GUI.contentColor;
+            var defaultBackColor = GUI.backgroundColor;
+            if (attribute != null)
+            {
+                Debug.Log("3123");
+                switch (attribute.Part)
+                {
+                    case ColorPart.Text:
+                        GUI.contentColor = attribute.Color;
+                        break;
+                    case ColorPart.Background:
+                        GUI.backgroundColor = attribute.Color;
+                        break;
+                    case ColorPart.Label:
+                        GUI.contentColor = attribute.Color;
+                        break;
+                    default:
+                        throw new ArgumentOutOfRangeException();
+                }
+            }
             EditorGUILayout.PropertyField(property, label, includeChildren);
+            GUI.contentColor = defaultTextColor;
+            GUI.backgroundColor = defaultBackColor;
         }
 
         private static void PropertyField_Implementation(Rect rect, SerializedProperty property, bool includeChildren, PropertyFieldFunction propertyFieldFunction)
@@ -117,10 +172,41 @@ namespace NaughtyAttributes.Editor
             string label, int selectedValueIndex, object[] values, string[] displayOptions)
         {
             EditorGUI.BeginChangeCheck();
+            var colorKeys = dropdownField.GetCustomAttributes<ColorKeyAttribute>().ToDictionary(c => c.Part, c => c.Color);
 
-            int newIndex = EditorGUI.Popup(rect, label, selectedValueIndex, displayOptions);
+            if (colorKeys.TryGetValue(ColorPart.Text, out var textColor))
+            {
+                _popupStyle.normal.textColor = textColor;
+                _popupStyle.active.textColor = textColor;
+                _popupStyle.focused.textColor = textColor;
+                _popupStyle.hover.textColor = textColor;
+            }
+            else
+            {
+                _popupStyle.normal.textColor = _defaultPopupStyle.normal.textColor;
+                _popupStyle.active.textColor = _defaultPopupStyle.active.textColor;
+                _popupStyle.focused.textColor = _defaultPopupStyle.focused.textColor;
+                _popupStyle.hover.textColor = _defaultPopupStyle.hover.textColor;
+            }
+            
+            if (colorKeys.TryGetValue(ColorPart.Background, out var backgroundColor))
+            {
+                _defaultPopupBackgroundColor ??= GUI.backgroundColor;
+                GUI.backgroundColor = backgroundColor;
+            }
+            else if (_defaultPopupBackgroundColor != null)
+            {
+                GUI.backgroundColor = _defaultPopupBackgroundColor.Value;
+            }
+
+            
+            int newIndex;
+            if (label != null)
+                newIndex = EditorGUI.Popup(rect, label, selectedValueIndex, displayOptions, _popupStyle);
+            else
+                newIndex = EditorGUI.Popup(rect, selectedValueIndex, displayOptions, _popupStyle);
+            
             object newValue = values[newIndex];
-
             object dropdownValue = dropdownField.GetValue(target);
             if (dropdownValue == null || !dropdownValue.Equals(newValue))
             {
@@ -143,8 +229,9 @@ namespace NaughtyAttributes.Editor
             if (methodInfo.GetParameters().All(p => p.IsOptional))
             {
                 ButtonAttribute buttonAttribute = (ButtonAttribute)methodInfo.GetCustomAttributes(typeof(ButtonAttribute), true)[0];
+                var colorKeys = methodInfo.GetCustomAttributes<ColorKeyAttribute>().ToDictionary(c => c.Part, c => c.Color);
                 string buttonText = string.IsNullOrEmpty(buttonAttribute.Text) ? ObjectNames.NicifyVariableName(methodInfo.Name) : buttonAttribute.Text;
-
+                _buttonStyle.fontStyle = buttonAttribute.FontStyle;
                 bool buttonEnabled = ButtonUtility.IsEnabled(target, methodInfo);
 
                 EButtonEnableMode mode = buttonAttribute.SelectedEnableMode;
@@ -159,8 +246,30 @@ namespace NaughtyAttributes.Editor
                     buttonEnabled &= (Application.isPlaying ? true : false);
                 }
 
-                EditorGUI.BeginDisabledGroup(!buttonEnabled);
+                if (colorKeys.TryGetValue(ColorPart.Text, out var textColor))
+                {
+                    _buttonStyle.normal.textColor = textColor;
+                    _buttonStyle.active.textColor = textColor;
+                    _buttonStyle.hover.textColor = textColor;
+                }
+                else
+                {
+                    _buttonStyle.normal.textColor = _defaultButtonStyle.normal.textColor;
+                    _buttonStyle.active.textColor = _defaultButtonStyle.active.textColor;
+                    _buttonStyle.hover.textColor = _defaultButtonStyle.hover.textColor;
+                }
 
+                if (colorKeys.TryGetValue(ColorPart.Background, out var backgroundColor))
+                {
+                    _defaultButtonColor ??= GUI.backgroundColor;
+                    GUI.backgroundColor = backgroundColor;
+                }
+                else if (_defaultButtonColor != null)
+                {
+                    GUI.backgroundColor = _defaultButtonColor.Value;
+                }
+
+                EditorGUI.BeginDisabledGroup(!buttonEnabled);
                 if (GUILayout.Button(buttonText, _buttonStyle))
                 {
                     object[] defaultParams = methodInfo.GetParameters().Select(p => p.DefaultValue).ToArray();

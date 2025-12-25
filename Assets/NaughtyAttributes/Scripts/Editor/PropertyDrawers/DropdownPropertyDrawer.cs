@@ -59,8 +59,7 @@ namespace NaughtyAttributes.Editor
                         selectedValueIndex = 0;
                     }
 
-                    NaughtyEditorGUI.Dropdown(
-                        rect, property.serializedObject, target, dropdownField, label.text, selectedValueIndex, values, displayOptions);
+                    NaughtyEditorGUI.Dropdown(rect, property.serializedObject, target, dropdownField, dropdownAttribute.IsShowLabel ? label.text : null, selectedValueIndex, values, displayOptions);
                 }
                 else if (valuesObject is IDropdownList)
                 {

@@ -3,12 +3,15 @@ using System.Reflection;
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Reflection.Emit;
 using UnityEngine;
 
 namespace NaughtyAttributes.Editor
 {
     public static class PropertyUtility
     {
+        private static readonly Dictionary<object, Dictionary<string, Action>> _cachedOnValueChangeFunctions = new();
+        
         public static T GetAttribute<T>(SerializedProperty property) where T : class
         {
             T[] attributes = GetAttributes<T>(property);
@@ -50,21 +53,21 @@ namespace NaughtyAttributes.Editor
 
             foreach (var onValueChangedAttribute in onValueChangedAttributes)
             {
-                MethodInfo callbackMethod = ReflectionUtility.GetMethod(target, onValueChangedAttribute.CallbackName);
-                if (callbackMethod != null &&
-                    callbackMethod.ReturnType == typeof(void) &&
-                    callbackMethod.GetParameters().Length == 0)
+                var cached = _cachedOnValueChangeFunctions.TryGetValue(target, out var dictionary);
+                if (!cached)
                 {
-                    callbackMethod.Invoke(target, new object[] { });
+                    dictionary = new Dictionary<string, Action>();
+                    _cachedOnValueChangeFunctions[property.serializedObject] = dictionary;
                 }
-                else
+                else if (dictionary.TryGetValue(onValueChangedAttribute.CallbackName, out var action))
                 {
-                    string warning = string.Format(
-                        "{0} can invoke only methods with 'void' return type and 0 parameters",
-                        onValueChangedAttribute.GetType().Name);
+                    action?.Invoke();
+                    return;
+                }
 
-                    Debug.LogWarning(warning, property.serializedObject.targetObject);
-                }
+                var cachedAction = (Action)Delegate.CreateDelegate(typeof(Action), target, onValueChangedAttribute.CallbackName);
+                dictionary[onValueChangedAttribute.CallbackName] = cachedAction;
+                cachedAction.Invoke();
             }
         }
 

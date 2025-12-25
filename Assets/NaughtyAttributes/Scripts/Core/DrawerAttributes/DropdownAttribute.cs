@@ -7,11 +7,13 @@ namespace NaughtyAttributes
     [AttributeUsage(AttributeTargets.Field, AllowMultiple = false, Inherited = true)]
     public class DropdownAttribute : DrawerAttribute
     {
+        public bool IsShowLabel { get; private set; }
         public string ValuesName { get; private set; }
 
-        public DropdownAttribute(string valuesName)
+        public DropdownAttribute(string valuesName, bool isShowLabel = true)
         {
             ValuesName = valuesName;
+            IsShowLabel = isShowLabel;
         }
     }
 
